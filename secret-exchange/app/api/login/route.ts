@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSession, SESSION_COOKIE } from "@/lib/auth";
+import { markJoined } from "@/lib/game";
 import { ensureMembers } from "@/lib/members";
+import { gameStatus } from "@/lib/game";
 import { ensurePairing } from "@/lib/pairing";
 import { assertSameOriginMutation, readJson, withApi } from "@/lib/request";
 import { assertLoginRate } from "@/lib/login-guard";
@@ -18,7 +20,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "帳號或密碼不正確" }, { status: 401 });
     }
 
-    await ensurePairing();
+    await markJoined(username);
+    if ((await gameStatus()).started) {
+      await ensurePairing();
+    }
     const token = await createSession(username);
     const response = NextResponse.json({
       ok: true,

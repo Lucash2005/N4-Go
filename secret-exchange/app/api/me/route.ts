@@ -3,12 +3,12 @@ import {
   readSessionCookie,
 } from "@/lib/auth";
 import { getAssignedMessage, getOwnMessage } from "@/lib/messages";
-import { hasCustomPassword } from "@/lib/passwords";
+import { gameStatus } from "@/lib/game";
 import { ensureMembers } from "@/lib/members";
 import { ensurePairing } from "@/lib/pairing";
+import { markJoined } from "@/lib/game";
 import { json, withApi } from "@/lib/request";
 import { isAdmin } from "@/lib/auth";
-import { displayName } from "@/lib/users";
 
 export async function GET() {
   return withApi(async () => {
@@ -18,19 +18,35 @@ export async function GET() {
     }
 
     await ensureMembers();
-    await ensurePairing();
-    const [ownMessage, assigned, customPassword] = await Promise.all([
+    await markJoined(username);
+    const game = await gameStatus();
+    if (game.started) {
+      await ensurePairing();
+    }
+    if (!game.started) {
+      return json({
+        authenticated: true,
+        isAdmin: isAdmin(username),
+        gameStarted: false,
+        joinedCount: game.joinedCount,
+        memberCount: game.memberCount,
+        ownMessage: "",
+        assignedMessage: "",
+        assignedUpdatedAt: null,
+      });
+    }
+
+    const [ownMessage, assigned] = await Promise.all([
       getOwnMessage(username),
       getAssignedMessage(username),
-      hasCustomPassword(username),
     ]);
 
     return json({
       authenticated: true,
-      username,
-      displayName: displayName(username),
       isAdmin: isAdmin(username),
-      hasCustomPassword: customPassword,
+      gameStarted: true,
+      joinedCount: game.joinedCount,
+      memberCount: game.memberCount,
       ownMessage,
       assignedMessage: assigned.body,
       assignedUpdatedAt: assigned.updatedAt,
