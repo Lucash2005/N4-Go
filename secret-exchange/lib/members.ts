@@ -3,8 +3,11 @@ import {
   clearLoginFailures,
   isLoginLocked,
   recordLoginFailure,
+  joinCodeGuessesOpen,
+  takeJoinCodeAttempt,
 } from "@/lib/login-guard";
 import { hashPassword, isUsablePassword, passwordMatches } from "@/lib/passwords";
+import { matchesSecret, secretConfigured } from "@/lib/gates";
 import {
   cleanDisplayName,
   isAllowedName,
@@ -14,7 +17,7 @@ import {
 
 export type ClaimResult =
   | { ok: true; username: Username }
-  | { ok: false; reason: "invalid" | "bad_password" | "closed" };
+  | { ok: false; reason: "invalid" | "bad_password" | "closed" | "join_code" };
 
 export async function memberNames(): Promise<Username[]> {
   const rows = await sql<{ username: string }>(
@@ -31,7 +34,11 @@ export async function isMember(username: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-export async function claimSeat(rawName: string, password: string): Promise<ClaimResult> {
+export async function claimSeat(
+  rawName: string,
+  password: string,
+  joinCode: string,
+): Promise<ClaimResult> {
   if (!isAllowedName(rawName) || !isUsablePassword(password)) {
     return { ok: false, reason: "invalid" };
   }
@@ -68,6 +75,13 @@ export async function claimSeat(rawName: string, password: string): Promise<Clai
       "select started_at::text as started_at from game_state where id = 1",
     );
     if (state[0]?.started_at) return { ok: false, reason: "closed" };
+    if (!(await joinCodeGuessesOpen())) {
+      return { ok: false, reason: "join_code" };
+    }
+    if (!secretConfigured("QUIET_RING_JOIN_CODE") || !matchesSecret(joinCode, "QUIET_RING_JOIN_CODE")) {
+      await takeJoinCodeAttempt();
+      return { ok: false, reason: "join_code" };
+    }
 
     await query(
       `insert into credentials (username, display_name, password_hash, joined_at)

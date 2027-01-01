@@ -7,7 +7,6 @@ type MeResponse =
   | { authenticated: false }
   | {
       authenticated: true;
-      isHost: boolean;
       gameStarted: boolean;
       joinedCount: number;
       ownMessage: string;
@@ -17,13 +16,14 @@ type MeResponse =
 export default function HomePage() {
   const [bootstrapping, setBootstrapping] = useState(true);
   const [authed, setAuthed] = useState(false);
-  const [isHost, setIsHost] = useState(false);
   const [gameStarted, setGameStarted] = useState(false);
   const [joinedCount, setJoinedCount] = useState(0);
   const ownMessageRef = useRef("");
   const savedMessageRef = useRef("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [joinCode, setJoinCode] = useState("");
+  const [hostPassword, setHostPassword] = useState("");
   const [ownMessage, setOwnMessage] = useState("");
   const [assignedMessage, setAssignedMessage] = useState("");
   const [error, setError] = useState("");
@@ -35,7 +35,6 @@ export default function HomePage() {
     syncOwn: boolean,
   ) => {
     setAuthed(true);
-    setIsHost(Boolean(data.isHost));
     setGameStarted(Boolean(data.gameStarted));
     setJoinedCount(data.joinedCount ?? 0);
     if (syncOwn || ownMessageRef.current === savedMessageRef.current) {
@@ -51,7 +50,6 @@ export default function HomePage() {
     const data = (await res.json()) as MeResponse;
     if (!data.authenticated) {
       setAuthed(false);
-      setIsHost(false);
       setGameStarted(false);
       return false;
     }
@@ -93,7 +91,7 @@ export default function HomePage() {
         method: "POST",
         credentials: "same-origin",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username, password, joinCode }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -101,6 +99,7 @@ export default function HomePage() {
         return;
       }
       setPassword("");
+      setJoinCode("");
       await refreshMe(true);
     } catch {
       setError("登入失敗，請稍後再試");
@@ -152,7 +151,6 @@ export default function HomePage() {
       savedMessageRef.current = "";
       setOwnMessage("");
       setAssignedMessage("");
-      setIsHost(false);
       setGameStarted(false);
       setStatus("");
       setError("");
@@ -171,12 +169,15 @@ export default function HomePage() {
       const res = await fetch("/api/admin/start", {
         method: "POST",
         credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ hostPassword }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "開始失敗");
         return;
       }
+      setHostPassword("");
       await refreshMe();
     } catch {
       setError("開始失敗，請稍後再試");
@@ -196,6 +197,8 @@ export default function HomePage() {
       const res = await fetch("/api/admin/reset-pairing", {
         method: "POST",
         credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ hostPassword }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -203,7 +206,6 @@ export default function HomePage() {
         return;
       }
       setAuthed(false);
-      setIsHost(false);
       setGameStarted(false);
       setJoinedCount(0);
       setOwnMessage("");
@@ -212,6 +214,8 @@ export default function HomePage() {
       savedMessageRef.current = "";
       setUsername("");
       setPassword("");
+      setJoinCode("");
+      setHostPassword("");
       setStatus("已清除所有資料，請重新登入");
     } catch {
       setError("重啟失敗，請稍後再試");
@@ -227,7 +231,7 @@ export default function HomePage() {
           <div className={styles.seal} aria-hidden />
           <h1 className={styles.brandName}>Quiet Ring</h1>
           <p className={styles.brandLead}>
-            秘密留言圈。登入後寫下你的話；你會讀到系統為你指定的另一人留言，彼此姓名保密。第一位登入的人按下開始後才配對。
+            秘密留言圈。登入後寫下你的話；你會讀到系統為你指定的另一人留言，彼此姓名保密。輸入主持人密碼並按下開始後才配對。
           </p>
         </header>
 
@@ -259,8 +263,19 @@ export default function HomePage() {
                   required
                 />
               </label>
+              <label className={styles.label}>
+                參加碼
+                <input
+                  className={styles.input}
+                  type="password"
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value)}
+                  autoComplete="off"
+                  placeholder="第一次加入要填"
+                />
+              </label>
               <p className={styles.boxHint}>
-                第一次使用這個名字時，你輸入的密碼會成為之後登入的密碼。密碼不分大小寫。
+                第一次使用這個名字時，要填參加碼，你輸入的密碼會成為之後登入的密碼。之後用同一個名字登入，不用再填參加碼。密碼和參加碼都不分大小寫。
               </p>
               {error ? <p className={styles.error}>{error}</p> : null}
               {status ? <p className={styles.status}>{status}</p> : null}
@@ -291,37 +306,42 @@ export default function HomePage() {
                 <div className={styles.box}>
                   <h2 className={styles.boxTitle}>還沒開始</h2>
                   <p className={styles.boxHint}>
-                    你已登入。第一位登入的人按下開始後，留言就會開始。目前 {joinedCount} 人已登入。
+                    你已登入。輸入主持人密碼並按下開始後，留言就會開始。目前 {joinedCount} 人已登入。
                   </p>
-                  {isHost ? (
-                    <div className={styles.buttonRow}>
-                      <button
-                        className={styles.button}
-                        type="button"
-                        onClick={onStart}
-                        disabled={busy || joinedCount < 2}
-                      >
-                        開始
-                      </button>
-                      {joinedCount < 2 ? (
-                        <p className={styles.boxHint}>至少要有兩人登入才能開始。</p>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <p className={styles.boxHint}>請等第一位登入的人按下開始。</p>
-                  )}
-                  {isHost ? (
-                    <div className={styles.buttonRow}>
-                      <button
-                        className={`${styles.button} ${styles.buttonGhost}`}
-                        type="button"
-                        onClick={onRestart}
-                        disabled={busy}
-                      >
-                        重啟
-                      </button>
-                    </div>
-                  ) : null}
+                  <label className={styles.label}>
+                    主持人密碼
+                    <input
+                      className={styles.input}
+                      type="password"
+                      value={hostPassword}
+                      onChange={(e) => setHostPassword(e.target.value)}
+                      autoComplete="off"
+                      placeholder="只有主持人知道"
+                    />
+                  </label>
+                  <div className={styles.buttonRow}>
+                    <button
+                      className={styles.button}
+                      type="button"
+                      onClick={onStart}
+                      disabled={busy || joinedCount < 2 || hostPassword.trim() === ""}
+                    >
+                      開始
+                    </button>
+                    {joinedCount < 2 ? (
+                      <p className={styles.boxHint}>至少要有兩人登入才能開始。</p>
+                    ) : null}
+                  </div>
+                  <div className={styles.buttonRow}>
+                    <button
+                      className={`${styles.button} ${styles.buttonGhost}`}
+                      type="button"
+                      onClick={onRestart}
+                      disabled={busy || hostPassword.trim() === ""}
+                    >
+                      重啟
+                    </button>
+                  </div>
                   {error ? <p className={styles.error}>{error}</p> : null}
                 </div>
               ) : (
@@ -348,8 +368,8 @@ export default function HomePage() {
                       >
                         儲存
                       </button>
-                      {status && !isHost ? <p className={styles.status}>{status}</p> : null}
-                      {error && !isHost ? <p className={styles.error}>{error}</p> : null}
+                      {status ? <p className={styles.status}>{status}</p> : null}
+                      {error ? <p className={styles.error}>{error}</p> : null}
                     </div>
                   </div>
 
@@ -371,22 +391,33 @@ export default function HomePage() {
                 </div>
               )}
 
-              {isHost && gameStarted ? (
+              {gameStarted ? (
                 <div className={styles.admin}>
                   <p className={styles.boxHint}>
-                    重啟會清除所有資料。之後大家要重新登入，第一位登入的人再按開始。
+                    重啟會清除所有資料。之後大家要重新登入，再輸入主持人密碼按開始。
                   </p>
+                  <label className={styles.label}>
+                    主持人密碼
+                    <input
+                      className={styles.input}
+                      type="password"
+                      value={hostPassword}
+                      onChange={(e) => setHostPassword(e.target.value)}
+                      autoComplete="off"
+                      placeholder="只有主持人知道"
+                    />
+                  </label>
                   <div className={styles.buttonRow}>
                     <button
                       className={styles.button}
                       type="button"
                       onClick={onRestart}
-                      disabled={busy}
+                      disabled={busy || hostPassword.trim() === ""}
                     >
                       重啟
                     </button>
                   </div>
-                  {status ? <p className={styles.status}>{status}</p> : null}
+                  {error ? <p className={styles.error}>{error}</p> : null}
                 </div>
               ) : null}
             </>
