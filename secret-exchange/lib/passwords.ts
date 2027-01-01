@@ -5,7 +5,7 @@ import { isUsername, normalizeUsername, type Username } from "@/lib/users";
 
 const scrypt = promisify(scryptCb);
 const KEY_LEN = 64;
-const MIN_PASSWORD_LENGTH = 4;
+const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 72;
 
 export async function hashPassword(password: string): Promise<string> {
