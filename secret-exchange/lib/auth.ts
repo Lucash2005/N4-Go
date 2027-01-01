@@ -79,12 +79,11 @@ export function clearSessionCookieOptions() {
 }
 
 export function adminPasswordConfigured(): string {
-  const fromEnv = process.env.ADMIN_PASSWORD?.trim() ?? "";
-  if (fromEnv) return fromEnv;
-  // Local / preview fallback only. Production should set ADMIN_PASSWORD.
-  return "quiet-reset";
+  return process.env.ADMIN_PASSWORD?.trim() ?? "";
 }
 
 export function verifyAdminPassword(password: string): boolean {
-  return password === adminPasswordConfigured();
+  const expected = adminPasswordConfigured();
+  if (expected === "") return false;
+  return password === expected;
 }

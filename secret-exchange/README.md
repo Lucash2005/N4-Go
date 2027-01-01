@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-預設管理員重設密碼（僅本機 fallback）：`quiet-reset`  
+管理員重設配對需要環境變數 `ADMIN_PASSWORD`。未設定時，重設會被拒絕。
 正式環境請在 Apps > App Secrets 設定 `ADMIN_PASSWORD`。
 
 ## 帳號
