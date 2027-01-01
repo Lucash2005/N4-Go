@@ -1,4 +1,9 @@
 import { withTransaction, sql } from "@/lib/db";
+import {
+  clearLoginFailures,
+  isLoginLocked,
+  recordLoginFailure,
+} from "@/lib/login-guard";
 import { hashPassword, isUsablePassword, passwordMatches } from "@/lib/passwords";
 import {
   cleanDisplayName,
@@ -47,10 +52,15 @@ export async function claimSeat(rawName: string, password: string): Promise<Clai
       [username],
     );
     if (existing[0]) {
-      const stored = existing[0].password_hash;
-      if (!stored || !(await passwordMatches(password, stored))) {
+      if (await isLoginLocked(username, query)) {
         return { ok: false, reason: "bad_password" };
       }
+      const stored = existing[0].password_hash;
+      if (!stored || !(await passwordMatches(password, stored))) {
+        await recordLoginFailure(username, query);
+        return { ok: false, reason: "bad_password" };
+      }
+      await clearLoginFailures(username, query);
       return { ok: true, username: existing[0].username };
     }
 
