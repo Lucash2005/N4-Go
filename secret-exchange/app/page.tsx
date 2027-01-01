@@ -10,7 +10,6 @@ type MeResponse =
       isHost: boolean;
       gameStarted: boolean;
       joinedCount: number;
-      resetUsed: boolean;
       ownMessage: string;
       assignedMessage: string;
     };
@@ -21,7 +20,6 @@ export default function HomePage() {
   const [isHost, setIsHost] = useState(false);
   const [gameStarted, setGameStarted] = useState(false);
   const [joinedCount, setJoinedCount] = useState(0);
-  const [resetUsed, setResetUsed] = useState(false);
   const ownMessageRef = useRef("");
   const savedMessageRef = useRef("");
   const [username, setUsername] = useState("");
@@ -40,7 +38,6 @@ export default function HomePage() {
     setIsHost(Boolean(data.isHost));
     setGameStarted(Boolean(data.gameStarted));
     setJoinedCount(data.joinedCount ?? 0);
-    setResetUsed(Boolean(data.resetUsed));
     if (syncOwn || ownMessageRef.current === savedMessageRef.current) {
       ownMessageRef.current = data.ownMessage;
       savedMessageRef.current = data.ownMessage;
@@ -188,7 +185,10 @@ export default function HomePage() {
     }
   }
 
-  async function onResetPairing() {
+  async function onRestart() {
+    if (!window.confirm("重啟會清除所有資料，大家要重新登入。確定嗎？")) {
+      return;
+    }
     setBusy(true);
     setError("");
     setStatus("");
@@ -199,13 +199,22 @@ export default function HomePage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "重設失敗");
+        setError(data.error || "重啟失敗");
         return;
       }
-      setStatus("配對已重新抽籤");
-      await refreshMe();
+      setAuthed(false);
+      setIsHost(false);
+      setGameStarted(false);
+      setJoinedCount(0);
+      setOwnMessage("");
+      setAssignedMessage("");
+      ownMessageRef.current = "";
+      savedMessageRef.current = "";
+      setUsername("");
+      setPassword("");
+      setStatus("已清除所有資料，請重新登入");
     } catch {
-      setError("重設失敗，請稍後再試");
+      setError("重啟失敗，請稍後再試");
     } finally {
       setBusy(false);
     }
@@ -254,6 +263,7 @@ export default function HomePage() {
                 第一次使用這個名字時，你輸入的密碼會成為之後登入的密碼。密碼不分大小寫。
               </p>
               {error ? <p className={styles.error}>{error}</p> : null}
+              {status ? <p className={styles.status}>{status}</p> : null}
               <div className={styles.buttonRow}>
                 <button className={styles.button} type="submit" disabled={busy}>
                   進入留言圈
@@ -300,6 +310,18 @@ export default function HomePage() {
                   ) : (
                     <p className={styles.boxHint}>請等第一位登入的人按下開始。</p>
                   )}
+                  {isHost ? (
+                    <div className={styles.buttonRow}>
+                      <button
+                        className={`${styles.button} ${styles.buttonGhost}`}
+                        type="button"
+                        onClick={onRestart}
+                        disabled={busy}
+                      >
+                        重啟
+                      </button>
+                    </div>
+                  ) : null}
                   {error ? <p className={styles.error}>{error}</p> : null}
                 </div>
               ) : (
@@ -352,16 +374,16 @@ export default function HomePage() {
               {isHost && gameStarted ? (
                 <div className={styles.admin}>
                   <p className={styles.boxHint}>
-                    重來會重新抽籤一次。你會讀到配對者的留言，但不會知道對方是誰。
+                    重啟會清除所有資料。之後大家要重新登入，第一位登入的人再按開始。
                   </p>
                   <div className={styles.buttonRow}>
                     <button
                       className={styles.button}
                       type="button"
-                      onClick={onResetPairing}
-                      disabled={busy || resetUsed}
+                      onClick={onRestart}
+                      disabled={busy}
                     >
-                      重來
+                      重啟
                     </button>
                   </div>
                   {status ? <p className={styles.status}>{status}</p> : null}

@@ -27,6 +27,12 @@ export async function POST(request: NextRequest) {
 
     if (!claimed.ok) {
       if (!locked) await recordLoginFailure(usernameRaw);
+      if (claimed.reason === "closed") {
+        return NextResponse.json(
+          { error: "遊戲已開始，新的名字不能再加入。請第一位登入的人按重啟。" },
+          { status: 401 },
+        );
+      }
       return NextResponse.json({ error: LOGIN_FAILED }, { status: 401 });
     }
 

@@ -1,23 +1,29 @@
-import { NextRequest } from "next/server";
-import { requireUser } from "@/lib/auth";
-import { gameStatus, isHost, markResetUsed } from "@/lib/game";
-import { resetPairing } from "@/lib/pairing";
-import { assertSameOriginMutation, json, withApi } from "@/lib/request";
+import { NextRequest, NextResponse } from "next/server";
+import { SESSION_COOKIE, requireUser } from "@/lib/auth";
+import { clearAllGameData, isHost } from "@/lib/game";
+import { assertSameOriginMutation, withApi } from "@/lib/request";
 
 export async function POST(request: NextRequest) {
   return withApi(async () => {
     assertSameOriginMutation(request);
     const username = await requireUser();
     if (!(await isHost(username))) {
-      return json({ error: "只有第一位登入的人可以重設配對" }, { status: 403 });
+      return NextResponse.json(
+        { error: "只有第一位登入的人可以重啟" },
+        { status: 403 },
+      );
     }
-    if (!(await gameStatus()).started) {
-      return json({ error: "開始之後才能重設配對" }, { status: 409 });
-    }
-    if (!(await markResetUsed())) {
-      return json({ error: "已經重來過" }, { status: 409 });
-    }
-    await resetPairing();
-    return json({ ok: true, message: "配對已重新抽籤" });
+    await clearAllGameData();
+    const response = NextResponse.json({ ok: true, message: "已清除所有資料" });
+    response.cookies.set({
+      name: SESSION_COOKIE,
+      value: "",
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 0,
+    });
+    return response;
   });
 }

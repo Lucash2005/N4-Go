@@ -1,4 +1,4 @@
-import { sql } from "@/lib/db";
+import { sql, withTransaction } from "@/lib/db";
 import type { Username } from "@/lib/users";
 
 export async function markJoined(username: string): Promise<void> {
@@ -52,14 +52,20 @@ export async function startGame(): Promise<void> {
   );
 }
 
-export async function markResetUsed(): Promise<boolean> {
-  const rows = await sql<{ id: number }>(
-    `update game_state
-     set reset_at = now()
-     where id = 1
-       and started_at is not null
-       and reset_at is null
-     returning id`,
-  );
-  return rows.length > 0;
+export async function clearAllGameData(): Promise<void> {
+  await withTransaction(async (query) => {
+    await query("delete from sessions");
+    await query("delete from pairing");
+    await query("delete from messages");
+    await query("delete from login_attempts");
+    await query("delete from credentials");
+    await query("delete from login_throttle");
+    await query(
+      `update game_state
+       set host = null,
+           started_at = null,
+           reset_at = null
+       where id = 1`,
+    );
+  });
 }
