@@ -29,9 +29,13 @@ export async function getSessionUsername(
   token: string | undefined,
 ): Promise<Username | null> {
   if (!token) return null;
+  const tokenHash = hashToken(token);
+  await sql("delete from sessions where created_at < now() - interval '30 days'");
   const rows = await sql<{ username: string }>(
-    "select username from sessions where token = $1",
-    [hashToken(token)],
+    `select username from sessions
+     where token = $1
+       and created_at >= now() - interval '30 days'`,
+    [tokenHash],
   );
   const username = rows[0]?.username;
   if (!username || !isUsername(username)) return null;
