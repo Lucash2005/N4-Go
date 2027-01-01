@@ -231,10 +231,13 @@ export default function HomePage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
-                  placeholder="登入密碼"
+                  placeholder="第一次請自己設定"
                   required
                 />
               </label>
+              <p className={styles.boxHint}>
+                第一次使用這個名字時，你輸入的密碼會成為之後登入的密碼。密碼不分大小寫。
+              </p>
               {error ? <p className={styles.error}>{error}</p> : null}
               <div className={styles.buttonRow}>
                 <button className={styles.button} type="submit" disabled={busy}>
