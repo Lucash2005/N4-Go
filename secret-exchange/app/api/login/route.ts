@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSession, SESSION_COOKIE } from "@/lib/auth";
 import { markJoined, rememberHost } from "@/lib/game";
-import { isLoginLocked } from "@/lib/login-guard";
+import { isLoginLocked, takeNameLoginAttempt } from "@/lib/login-guard";
 import { claimSeat } from "@/lib/members";
 import { hashPassword } from "@/lib/passwords";
 import { assertSameOriginMutation, readJson, withApi } from "@/lib/request";
@@ -15,6 +15,11 @@ export async function POST(request: NextRequest) {
     const usernameRaw = body.username ?? "";
     const password = body.password ?? "";
 
+    if (!(await takeNameLoginAttempt(usernameRaw))) {
+      await hashPassword(password || "x");
+      return NextResponse.json({ error: LOGIN_FAILED }, { status: 401 });
+    }
+
     const locked = await isLoginLocked(usernameRaw);
     if (locked) await hashPassword(password);
     const claimed = locked
@@ -22,12 +27,6 @@ export async function POST(request: NextRequest) {
       : await claimSeat(usernameRaw, password);
 
     if (!claimed.ok) {
-      if (claimed.reason === "closed") {
-        return NextResponse.json(
-          { error: "遊戲已開始，新的名字不能再加入。請第一位登入的人按重啟。" },
-          { status: 401 },
-        );
-      }
       return NextResponse.json({ error: LOGIN_FAILED }, { status: 401 });
     }
 
