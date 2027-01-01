@@ -7,10 +7,9 @@ type MeResponse =
   | { authenticated: false }
   | {
       authenticated: true;
-      isAdmin: boolean;
+      isHost: boolean;
       gameStarted: boolean;
       joinedCount: number;
-      memberCount: number;
       ownMessage: string;
       assignedMessage: string;
     };
@@ -18,10 +17,9 @@ type MeResponse =
 export default function HomePage() {
   const [bootstrapping, setBootstrapping] = useState(true);
   const [authed, setAuthed] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [isHost, setIsHost] = useState(false);
   const [gameStarted, setGameStarted] = useState(false);
   const [joinedCount, setJoinedCount] = useState(0);
-  const [memberCount, setMemberCount] = useState(4);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [ownMessage, setOwnMessage] = useState("");
@@ -33,10 +31,9 @@ export default function HomePage() {
 
   const applyMe = useCallback((data: Extract<MeResponse, { authenticated: true }>) => {
     setAuthed(true);
-    setIsAdmin(Boolean(data.isAdmin));
+    setIsHost(Boolean(data.isHost));
     setGameStarted(Boolean(data.gameStarted));
     setJoinedCount(data.joinedCount ?? 0);
-    setMemberCount(data.memberCount ?? 4);
     setOwnMessage(data.ownMessage);
     setAssignedMessage(data.assignedMessage);
   }, []);
@@ -46,7 +43,7 @@ export default function HomePage() {
     const data = (await res.json()) as MeResponse;
     if (!data.authenticated) {
       setAuthed(false);
-      setIsAdmin(false);
+      setIsHost(false);
       setGameStarted(false);
       return false;
     }
@@ -142,13 +139,35 @@ export default function HomePage() {
       setUsername("");
       setOwnMessage("");
       setAssignedMessage("");
-      setIsAdmin(false);
+      setIsHost(false);
       setGameStarted(false);
       setShowAdmin(false);
       setStatus("");
       setError("");
     } catch {
       setError("登出失敗");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onStart() {
+    setBusy(true);
+    setError("");
+    setStatus("");
+    try {
+      const res = await fetch("/api/admin/start", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "開始失敗");
+        return;
+      }
+      await refreshMe();
+    } catch {
+      setError("開始失敗，請稍後再試");
     } finally {
       setBusy(false);
     }
@@ -184,7 +203,7 @@ export default function HomePage() {
           <div className={styles.seal} aria-hidden />
           <h1 className={styles.brandName}>Quiet Ring</h1>
           <p className={styles.brandLead}>
-            四人秘密留言圈。登入後寫下你的話；你會讀到系統為你指定的另一人留言，彼此姓名保密。四人都登入後才開始。
+            秘密留言圈。登入後寫下你的話；你會讀到系統為你指定的另一人留言，彼此姓名保密。第一位登入的人按下開始後才配對。
           </p>
         </header>
 
@@ -228,7 +247,7 @@ export default function HomePage() {
               <div className={styles.topBar}>
                 <div className={styles.who}>
                   <span className={styles.whoLabel}>目前狀態</span>
-                  <span className={styles.whoName}>{gameStarted ? "已開始" : "等待四人登入"}</span>
+                  <span className={styles.whoName}>{gameStarted ? "已開始" : "等待開始"}</span>
                 </div>
                 <button
                   className={`${styles.button} ${styles.buttonGhost}`}
@@ -244,8 +263,26 @@ export default function HomePage() {
                 <div className={styles.box}>
                   <h2 className={styles.boxTitle}>還沒開始</h2>
                   <p className={styles.boxHint}>
-                    你已登入。四人都登入後，留言就會開始。目前 {joinedCount} / {memberCount} 人已登入。
+                    你已登入。第一位登入的人按下開始後，留言就會開始。目前 {joinedCount} 人已登入。
                   </p>
+                  {isHost ? (
+                    <div className={styles.buttonRow}>
+                      <button
+                        className={styles.button}
+                        type="button"
+                        onClick={onStart}
+                        disabled={busy || joinedCount < 2}
+                      >
+                        開始
+                      </button>
+                      {joinedCount < 2 ? (
+                        <p className={styles.boxHint}>至少要有兩人登入才能開始。</p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <p className={styles.boxHint}>請等第一位登入的人按下開始。</p>
+                  )}
+                  {error ? <p className={styles.error}>{error}</p> : null}
                 </div>
               ) : (
                 <div className={styles.grid}>
@@ -293,14 +330,14 @@ export default function HomePage() {
             </>
           )}
 
-          {authed && isAdmin && gameStarted ? (
+          {authed && isHost && gameStarted ? (
             <div className={styles.admin}>
               <button
                 className={styles.adminToggle}
                 type="button"
                 onClick={() => setShowAdmin((v) => !v)}
               >
-                {showAdmin ? "收起管理員重設" : "管理員重設配對"}
+                {showAdmin ? "收起重設配對" : "重設配對"}
               </button>
               {showAdmin ? (
                 <div className={styles.adminPanel}>

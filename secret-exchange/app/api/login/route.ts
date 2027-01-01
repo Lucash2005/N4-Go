@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSession, SESSION_COOKIE } from "@/lib/auth";
-import { markJoined } from "@/lib/game";
+import { gameStatus, markJoined, rememberHost } from "@/lib/game";
 import { claimSeat } from "@/lib/members";
-import { gameStatus } from "@/lib/game";
-import { ensurePairing } from "@/lib/pairing";
 import { assertSameOriginMutation, readJson, withApi } from "@/lib/request";
 import { verifyPassword } from "@/lib/passwords";
 
@@ -18,13 +16,15 @@ export async function POST(request: NextRequest) {
 
     const username = await claimSeat(body.username ?? "");
     if (!username) {
-      return NextResponse.json({ error: "四人都已加入，這個名字不能登入" }, { status: 401 });
+      const started = (await gameStatus()).started;
+      return NextResponse.json(
+        { error: started ? "遊戲已開始，這個名字不能加入" : "這個名字不能登入" },
+        { status: 401 },
+      );
     }
 
+    await rememberHost(username);
     await markJoined(username);
-    if ((await gameStatus()).started) {
-      await ensurePairing();
-    }
     const token = await createSession(username);
     const response = NextResponse.json({ ok: true });
     response.cookies.set({

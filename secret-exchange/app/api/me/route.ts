@@ -3,11 +3,9 @@ import {
   readSessionCookie,
 } from "@/lib/auth";
 import { getAssignedMessage, getOwnMessage } from "@/lib/messages";
-import { gameStatus } from "@/lib/game";
+import { gameStatus, isHost, markJoined } from "@/lib/game";
 import { ensurePairing } from "@/lib/pairing";
-import { markJoined } from "@/lib/game";
 import { json, withApi } from "@/lib/request";
-import { isAdmin } from "@/lib/auth";
 
 export async function GET() {
   return withApi(async () => {
@@ -18,16 +16,16 @@ export async function GET() {
 
     await markJoined(username);
     const game = await gameStatus();
+    const host = await isHost(username);
     if (game.started) {
       await ensurePairing();
     }
     if (!game.started) {
       return json({
         authenticated: true,
-        isAdmin: isAdmin(username),
+        isHost: host,
         gameStarted: false,
         joinedCount: game.joinedCount,
-        memberCount: game.memberCount,
         ownMessage: "",
         assignedMessage: "",
         assignedUpdatedAt: null,
@@ -41,10 +39,9 @@ export async function GET() {
 
     return json({
       authenticated: true,
-      isAdmin: isAdmin(username),
+      isHost: host,
       gameStarted: true,
       joinedCount: game.joinedCount,
-      memberCount: game.memberCount,
       ownMessage,
       assignedMessage: assigned.body,
       assignedUpdatedAt: assigned.updatedAt,

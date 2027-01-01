@@ -83,7 +83,3 @@ export function clearSessionCookieOptions() {
   };
 }
 
-export function isAdmin(username: Username): boolean {
-  const admin = (process.env.QUIET_RING_ADMIN ?? "").trim().toLowerCase();
-  return admin !== "" && username === admin;
-}

@@ -10,7 +10,7 @@ export async function PUT(request: NextRequest) {
     const username = await requireUser();
     const game = await gameStatus();
     if (!game.started) {
-      return json({ error: "四人都登入後才能開始" }, { status: 409 });
+      return json({ error: "開始之後才能留言" }, { status: 409 });
     }
     const body = await readJson<{ body?: string }>(request);
     const saved = await saveMessage(username, body.body ?? "");

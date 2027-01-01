@@ -6,8 +6,6 @@ import {
   type Username,
 } from "@/lib/users";
 
-const SEAT_COUNT = 4;
-
 export async function memberNames(): Promise<Username[]> {
   const rows = await sql<{ username: string }>(
     "select username from credentials order by username",
@@ -36,10 +34,10 @@ export async function claimSeat(rawName: string): Promise<Username | null> {
     );
     if (existing[0]) return existing[0].username;
 
-    const counted = await query<{ count: string }>(
-      "select count(*)::text as count from credentials",
+    const state = await query<{ started_at: string | null }>(
+      "select started_at::text as started_at from game_state where id = 1",
     );
-    if (Number(counted[0]?.count ?? 0) >= SEAT_COUNT) return null;
+    if (state[0]?.started_at) return null;
 
     await query(
       `insert into credentials (username, display_name, password_hash, joined_at)
