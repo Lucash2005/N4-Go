@@ -1,5 +1,6 @@
 import { sql } from "@/lib/db";
-import { memberNames, type Username } from "@/lib/users";
+import { memberNames } from "@/lib/members";
+import type { Username } from "@/lib/users";
 
 type PairRow = { viewer: string; author: string };
 
@@ -13,7 +14,7 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 /** Random derangement: each person reads exactly one other person, never themselves. */
-export function createDerangement(users: readonly Username[] = memberNames()): PairRow[] {
+export function createDerangement(users: readonly Username[]): PairRow[] {
   const list = [...users];
   for (let attempt = 0; attempt < 200; attempt += 1) {
     const authors = shuffle(list);
@@ -21,7 +22,6 @@ export function createDerangement(users: readonly Username[] = memberNames()): P
       return list.map((viewer, i) => ({ viewer, author: authors[i]! }));
     }
   }
-  // Fallback cycle always works for n >= 2.
   return list.map((viewer, i) => ({
     viewer,
     author: list[(i + 1) % list.length]!,
@@ -30,7 +30,7 @@ export function createDerangement(users: readonly Username[] = memberNames()): P
 
 export async function ensurePairing(): Promise<PairRow[]> {
   const existing = await sql<PairRow>("select viewer, author from pairing order by viewer");
-  const users = memberNames();
+  const users = await memberNames();
   if (users.length < 2) {
     return existing;
   }
@@ -56,8 +56,9 @@ export async function resetPairing(): Promise<PairRow[]> {
 
 export async function getAuthorForViewer(viewer: Username): Promise<Username> {
   const pairs = await ensurePairing();
+  const users = await memberNames();
   const found = pairs.find((p) => p.viewer === viewer);
-  if (!found || !memberNames().includes(found.author)) {
+  if (!found || !users.includes(found.author)) {
     throw new Error("pairing missing for viewer");
   }
   return found.author as Username;

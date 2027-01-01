@@ -1,5 +1,6 @@
 import { sql } from "@/lib/db";
-import { memberNames } from "@/lib/users";
+
+const SEAT_COUNT = 4;
 
 export async function markJoined(username: string): Promise<void> {
   await sql(
@@ -15,18 +16,17 @@ export async function gameStatus(): Promise<{
   joinedCount: number;
   memberCount: number;
 }> {
-  const members = memberNames();
-  const rows = await sql<{ count: string }>(
-    `select count(*)::text as count
-     from credentials
-     where joined_at is not null
-       and username = any($1::text[])`,
-    [members],
+  const rows = await sql<{ members: string; joined: string }>(
+    `select
+       count(*)::text as members,
+       count(*) filter (where joined_at is not null)::text as joined
+     from credentials`,
   );
-  const joinedCount = Number(rows[0]?.count ?? 0);
+  const memberCount = Number(rows[0]?.members ?? 0);
+  const joinedCount = Number(rows[0]?.joined ?? 0);
   return {
-    started: members.length === 4 && joinedCount === members.length,
+    started: memberCount === SEAT_COUNT && joinedCount === SEAT_COUNT,
     joinedCount,
-    memberCount: members.length,
+    memberCount: SEAT_COUNT,
   };
 }

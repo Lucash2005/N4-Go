@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { sql } from "@/lib/db";
-import { isUsername, type Username } from "@/lib/users";
+import { isMember } from "@/lib/members";
+import type { Username } from "@/lib/users";
 
 export const SESSION_COOKIE = "quiet_ring_session";
 const SESSION_DAYS = 30;
@@ -38,7 +39,7 @@ export async function getSessionUsername(
     [tokenHash],
   );
   const username = rows[0]?.username;
-  if (!username || !isUsername(username)) return null;
+  if (!username || !(await isMember(username))) return null;
   return username;
 }
 

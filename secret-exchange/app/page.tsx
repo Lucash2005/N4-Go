@@ -23,6 +23,7 @@ export default function HomePage() {
   const [joinedCount, setJoinedCount] = useState(0);
   const [memberCount, setMemberCount] = useState(4);
   const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [ownMessage, setOwnMessage] = useState("");
   const [assignedMessage, setAssignedMessage] = useState("");
   const [error, setError] = useState("");
@@ -87,13 +88,14 @@ export default function HomePage() {
         method: "POST",
         credentials: "same-origin",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ username }),
+        body: JSON.stringify({ username, password }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "登入失敗");
         return;
       }
+      setPassword("");
       await refreshMe();
     } catch {
       setError("登入失敗，請稍後再試");
@@ -199,6 +201,18 @@ export default function HomePage() {
                   onChange={(e) => setUsername(e.target.value)}
                   autoComplete="username"
                   placeholder="你的名字"
+                  required
+                />
+              </label>
+              <label className={styles.label}>
+                密碼
+                <input
+                  className={styles.input}
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  placeholder="登入密碼"
                   required
                 />
               </label>

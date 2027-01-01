@@ -4,7 +4,6 @@ import {
 } from "@/lib/auth";
 import { getAssignedMessage, getOwnMessage } from "@/lib/messages";
 import { gameStatus } from "@/lib/game";
-import { ensureMembers } from "@/lib/members";
 import { ensurePairing } from "@/lib/pairing";
 import { markJoined } from "@/lib/game";
 import { json, withApi } from "@/lib/request";
@@ -17,7 +16,6 @@ export async function GET() {
       return json({ authenticated: false });
     }
 
-    await ensureMembers();
     await markJoined(username);
     const game = await gameStatus();
     if (game.started) {

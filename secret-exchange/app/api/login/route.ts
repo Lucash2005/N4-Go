@@ -1,23 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSession, SESSION_COOKIE } from "@/lib/auth";
 import { markJoined } from "@/lib/game";
-import { ensureMembers } from "@/lib/members";
+import { claimSeat } from "@/lib/members";
 import { gameStatus } from "@/lib/game";
 import { ensurePairing } from "@/lib/pairing";
 import { assertSameOriginMutation, readJson, withApi } from "@/lib/request";
 import { assertLoginRate } from "@/lib/login-guard";
-import { verifyLogin } from "@/lib/passwords";
-import { displayName } from "@/lib/users";
+import { verifyPassword } from "@/lib/passwords";
 
 export async function POST(request: NextRequest) {
   return withApi(async () => {
     assertSameOriginMutation(request);
     await assertLoginRate();
-    const body = await readJson<{ username?: string }>(request);
-    await ensureMembers();
-    const username = verifyLogin(body.username ?? "");
+    const body = await readJson<{ username?: string; password?: string }>(request);
+    const accepted = await verifyPassword(body.username ?? "", body.password ?? "");
+    if (!accepted) {
+      return NextResponse.json({ error: "帳號或密碼不正確" }, { status: 401 });
+    }
+
+    const username = await claimSeat(body.username ?? "");
     if (!username) {
-      return NextResponse.json({ error: "名字不正確" }, { status: 401 });
+      return NextResponse.json({ error: "四人都已加入，這個名字不能登入" }, { status: 401 });
     }
 
     await markJoined(username);
@@ -25,11 +28,7 @@ export async function POST(request: NextRequest) {
       await ensurePairing();
     }
     const token = await createSession(username);
-    const response = NextResponse.json({
-      ok: true,
-      username,
-      displayName: displayName(username),
-    });
+    const response = NextResponse.json({ ok: true });
     response.cookies.set({
       name: SESSION_COOKIE,
       value: token,
