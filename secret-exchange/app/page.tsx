@@ -9,6 +9,7 @@ type MeResponse =
       authenticated: true;
       username: string;
       displayName: string;
+      isAdmin: boolean;
       ownMessage: string;
       assignedMessage: string;
       assignedUpdatedAt: string | null;
@@ -18,6 +19,7 @@ export default function HomePage() {
   const [bootstrapping, setBootstrapping] = useState(true);
   const [authed, setAuthed] = useState(false);
   const [displayName, setDisplayName] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [ownMessage, setOwnMessage] = useState("");
@@ -26,11 +28,11 @@ export default function HomePage() {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
-  const [adminPassword, setAdminPassword] = useState("");
 
   const applyMe = useCallback((data: Extract<MeResponse, { authenticated: true }>) => {
     setAuthed(true);
     setDisplayName(data.displayName);
+    setIsAdmin(Boolean(data.isAdmin));
     setOwnMessage(data.ownMessage);
     setAssignedMessage(data.assignedMessage);
   }, []);
@@ -40,6 +42,7 @@ export default function HomePage() {
     const data = (await res.json()) as MeResponse;
     if (!data.authenticated) {
       setAuthed(false);
+      setIsAdmin(false);
       return false;
     }
     applyMe(data);
@@ -135,6 +138,8 @@ export default function HomePage() {
       setOwnMessage("");
       setAssignedMessage("");
       setDisplayName("");
+      setIsAdmin(false);
+      setShowAdmin(false);
       setStatus("");
       setError("");
     } catch {
@@ -144,8 +149,7 @@ export default function HomePage() {
     }
   }
 
-  async function onResetPairing(event: FormEvent) {
-    event.preventDefault();
+  async function onResetPairing() {
     setBusy(true);
     setError("");
     setStatus("");
@@ -153,17 +157,14 @@ export default function HomePage() {
       const res = await fetch("/api/admin/reset-pairing", {
         method: "POST",
         credentials: "same-origin",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ password: adminPassword }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "重設失敗");
         return;
       }
-      setAdminPassword("");
       setStatus("配對已重新抽籤");
-      if (authed) await refreshMe();
+      await refreshMe();
     } catch {
       setError("重設失敗，請稍後再試");
     } finally {
@@ -254,8 +255,8 @@ export default function HomePage() {
                     >
                       儲存
                     </button>
-                    {!showAdmin && status ? <p className={styles.status}>{status}</p> : null}
-                    {!showAdmin && error ? <p className={styles.error}>{error}</p> : null}
+                    {status && !showAdmin ? <p className={styles.status}>{status}</p> : null}
+                    {error && !showAdmin ? <p className={styles.error}>{error}</p> : null}
                   </div>
                 </div>
 
@@ -278,37 +279,36 @@ export default function HomePage() {
             </>
           )}
 
-          <div className={styles.admin}>
-            <button
-              className={styles.adminToggle}
-              type="button"
-              onClick={() => setShowAdmin((v) => !v)}
-            >
-              {showAdmin ? "收起管理員重設" : "管理員重設配對"}
-            </button>
-            {showAdmin ? (
-              <form className={styles.adminPanel} onSubmit={onResetPairing}>
-                <label className={styles.label}>
-                  管理員密碼
-                  <input
-                    className={styles.input}
-                    type="password"
-                    value={adminPassword}
-                    onChange={(e) => setAdminPassword(e.target.value)}
-                    autoComplete="off"
-                    required
-                  />
-                </label>
-                <div className={styles.buttonRow}>
-                  <button className={styles.button} type="submit" disabled={busy}>
-                    重新抽籤
-                  </button>
+          {authed && isAdmin ? (
+            <div className={styles.admin}>
+              <button
+                className={styles.adminToggle}
+                type="button"
+                onClick={() => setShowAdmin((v) => !v)}
+              >
+                {showAdmin ? "收起管理員重設" : "管理員重設配對"}
+              </button>
+              {showAdmin ? (
+                <div className={styles.adminPanel}>
+                  <p className={styles.boxHint}>
+                    重新抽籤後，每人仍只會看到匿名留言，不會顯示配對對象。
+                  </p>
+                  <div className={styles.buttonRow}>
+                    <button
+                      className={styles.button}
+                      type="button"
+                      onClick={onResetPairing}
+                      disabled={busy}
+                    >
+                      重新抽籤
+                    </button>
+                  </div>
+                  {error ? <p className={styles.error}>{error}</p> : null}
+                  {status ? <p className={styles.status}>{status}</p> : null}
                 </div>
-                {error ? <p className={styles.error}>{error}</p> : null}
-                {status ? <p className={styles.status}>{status}</p> : null}
-              </form>
-            ) : null}
-          </div>
+              ) : null}
+            </div>
+          ) : null}
         </section>
       </div>
     </main>

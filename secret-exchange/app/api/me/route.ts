@@ -24,6 +24,7 @@ export async function GET() {
       authenticated: true,
       username,
       displayName: displayName(username),
+      isAdmin: username === "lucas",
       ownMessage,
       assignedMessage: assigned.body,
       assignedUpdatedAt: assigned.updatedAt,

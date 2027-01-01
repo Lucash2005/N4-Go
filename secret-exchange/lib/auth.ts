@@ -78,12 +78,8 @@ export function clearSessionCookieOptions() {
   };
 }
 
-export function adminPasswordConfigured(): string {
-  return process.env.ADMIN_PASSWORD?.trim() ?? "";
-}
+export const ADMIN_USERNAME = "lucas" as const;
 
-export function verifyAdminPassword(password: string): boolean {
-  const expected = adminPasswordConfigured();
-  if (expected === "") return false;
-  return password === expected;
+export function isAdmin(username: Username): boolean {
+  return username === ADMIN_USERNAME;
 }

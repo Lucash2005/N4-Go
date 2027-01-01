@@ -9,9 +9,8 @@ npm install
 npm run dev
 ```
 
-管理員重設配對需要環境變數 `ADMIN_PASSWORD`。未設定時，重設會被拒絕。
-正式環境請在 Apps > App Secrets 設定 `ADMIN_PASSWORD`。
-
 ## 帳號
 
 密碼就是名字（不分大小寫）：`paul` / `wenchi` / `joanne` / `lucas`
+
+`lucas` 是管理者：登入後可以重新抽籤配對，但看不到自己或任何人跟誰配對。
