@@ -20,11 +20,11 @@ export async function GET() {
     if (game.started) {
       await ensurePairing();
     }
-    if (!game.started) {
+    if (!game.started || host) {
       return json({
         authenticated: true,
         isHost: host,
-        gameStarted: false,
+        gameStarted: game.started,
         joinedCount: game.joinedCount,
         ownMessage: "",
         assignedMessage: "",

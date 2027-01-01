@@ -1,4 +1,5 @@
 import { withTransaction, sql } from "@/lib/db";
+import { allowNewName } from "@/lib/login-guard";
 import { hashPassword, isUsablePassword, passwordMatches } from "@/lib/passwords";
 import {
   cleanDisplayName,
@@ -18,6 +19,17 @@ export async function memberNames(): Promise<Username[]> {
   return rows.map((row) => row.username);
 }
 
+export async function participantNames(): Promise<Username[]> {
+  const rows = await sql<{ username: string }>(
+    `select c.username
+     from credentials c
+     left join game_state g on g.id = 1
+     where g.host is null or c.username <> g.host
+     order by c.username`,
+  );
+  return rows.map((row) => row.username);
+}
+
 export async function isMember(username: string): Promise<boolean> {
   const rows = await sql<{ username: string }>(
     "select username from credentials where username = $1",
@@ -33,6 +45,13 @@ export async function claimSeat(rawName: string, password: string): Promise<Clai
   const username = normalizeUsername(rawName);
   const display = cleanDisplayName(rawName);
   const passwordHash = await hashPassword(password);
+  if (!(await isMember(username))) {
+    const started = await sql<{ started_at: string | null }>(
+      "select started_at::text as started_at from game_state where id = 1",
+    );
+    if (started[0]?.started_at) return { ok: false, reason: "closed" };
+    if (!(await allowNewName())) return { ok: false, reason: "closed" };
+  }
 
   return withTransaction(async (query) => {
     await query("select pg_advisory_xact_lock(7272742)");

@@ -27,7 +27,6 @@ export default function HomePage() {
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
-  const [showAdmin, setShowAdmin] = useState(false);
 
   const applyMe = useCallback((data: Extract<MeResponse, { authenticated: true }>) => {
     setAuthed(true);
@@ -141,7 +140,6 @@ export default function HomePage() {
       setAssignedMessage("");
       setIsHost(false);
       setGameStarted(false);
-      setShowAdmin(false);
       setStatus("");
       setError("");
     } catch {
@@ -262,11 +260,32 @@ export default function HomePage() {
                 </button>
               </div>
 
-              {!gameStarted ? (
+              {isHost && gameStarted ? (
+                <div className={styles.box}>
+                  <h2 className={styles.boxTitle}>已開始</h2>
+                  <p className={styles.boxHint}>
+                    你只負責重來，不會看到參加的人的留言。
+                  </p>
+                  <div className={styles.buttonRow}>
+                    <button
+                      className={styles.button}
+                      type="button"
+                      onClick={onResetPairing}
+                      disabled={busy}
+                    >
+                      重來
+                    </button>
+                  </div>
+                  {error ? <p className={styles.error}>{error}</p> : null}
+                  {status ? <p className={styles.status}>{status}</p> : null}
+                </div>
+              ) : !gameStarted ? (
                 <div className={styles.box}>
                   <h2 className={styles.boxTitle}>還沒開始</h2>
                   <p className={styles.boxHint}>
-                    你已登入。第一位登入的人按下開始後，留言就會開始。目前 {joinedCount} 人已登入。
+                    {isHost
+                      ? `你負責開始與重來，不會看到參加的人的留言。目前 ${joinedCount} 位參加的人已登入。`
+                      : `你已登入。第一位登入的人按下開始後，留言就會開始。目前 ${joinedCount} 位參加的人已登入。`}
                   </p>
                   {isHost ? (
                     <div className={styles.buttonRow}>
@@ -279,7 +298,7 @@ export default function HomePage() {
                         開始
                       </button>
                       {joinedCount < 2 ? (
-                        <p className={styles.boxHint}>至少要有兩人登入才能開始。</p>
+                        <p className={styles.boxHint}>至少要有兩位參加的人登入才能開始。</p>
                       ) : null}
                     </div>
                   ) : (
@@ -308,8 +327,8 @@ export default function HomePage() {
                       >
                         儲存
                       </button>
-                      {status && !showAdmin ? <p className={styles.status}>{status}</p> : null}
-                      {error && !showAdmin ? <p className={styles.error}>{error}</p> : null}
+                      {status ? <p className={styles.status}>{status}</p> : null}
+                      {error ? <p className={styles.error}>{error}</p> : null}
                     </div>
                   </div>
 
@@ -333,36 +352,6 @@ export default function HomePage() {
             </>
           )}
 
-          {authed && isHost && gameStarted ? (
-            <div className={styles.admin}>
-              <button
-                className={styles.adminToggle}
-                type="button"
-                onClick={() => setShowAdmin((v) => !v)}
-              >
-                {showAdmin ? "收起重設配對" : "重設配對"}
-              </button>
-              {showAdmin ? (
-                <div className={styles.adminPanel}>
-                  <p className={styles.boxHint}>
-                    重新抽籤後，每人仍只會看到匿名留言，不會顯示配對對象。
-                  </p>
-                  <div className={styles.buttonRow}>
-                    <button
-                      className={styles.button}
-                      type="button"
-                      onClick={onResetPairing}
-                      disabled={busy}
-                    >
-                      重新抽籤
-                    </button>
-                  </div>
-                  {error ? <p className={styles.error}>{error}</p> : null}
-                  {status ? <p className={styles.status}>{status}</p> : null}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
         </section>
       </div>
     </main>

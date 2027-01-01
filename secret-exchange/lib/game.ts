@@ -28,7 +28,12 @@ export async function gameStatus(): Promise<{
     sql<{ host: string | null; started_at: string | null }>(
       "select host, started_at::text as started_at from game_state where id = 1",
     ),
-    sql<{ count: string }>("select count(*)::text as count from credentials"),
+    sql<{ count: string }>(
+      `select count(*)::text as count
+       from credentials c
+       left join game_state g on g.id = 1
+       where g.host is null or c.username <> g.host`,
+    ),
   ]);
   return {
     started: Boolean(state[0]?.started_at),
