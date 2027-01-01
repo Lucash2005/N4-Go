@@ -5,7 +5,6 @@ import {
   clearLoginFailures,
   isLoginLocked,
   recordLoginFailure,
-  withPasswordCheck,
 } from "@/lib/login-guard";
 import { claimSeat } from "@/lib/members";
 import { hashPassword } from "@/lib/passwords";
@@ -20,16 +19,14 @@ export async function POST(request: NextRequest) {
     const usernameRaw = body.username ?? "";
     const password = body.password ?? "";
 
-    const claimed = await withPasswordCheck(async () => {
-      if (await isLoginLocked(usernameRaw)) {
-        await hashPassword(password);
-        return { ok: false as const, reason: "bad_password" as const };
-      }
-      return claimSeat(usernameRaw, password);
-    });
+    const locked = await isLoginLocked(usernameRaw);
+    if (locked) await hashPassword(password);
+    const claimed = locked
+      ? { ok: false as const, reason: "bad_password" as const }
+      : await claimSeat(usernameRaw, password);
 
     if (!claimed.ok) {
-      await recordLoginFailure(usernameRaw);
+      if (!locked) await recordLoginFailure(usernameRaw);
       return NextResponse.json({ error: LOGIN_FAILED }, { status: 401 });
     }
 

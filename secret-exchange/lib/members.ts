@@ -1,5 +1,4 @@
 import { withTransaction, sql } from "@/lib/db";
-import { allowNewName } from "@/lib/login-guard";
 import { hashPassword, isUsablePassword, passwordMatches } from "@/lib/passwords";
 import {
   cleanDisplayName,
@@ -39,7 +38,6 @@ export async function claimSeat(rawName: string, password: string): Promise<Clai
       "select started_at::text as started_at from game_state where id = 1",
     );
     if (started[0]?.started_at) return { ok: false, reason: "closed" };
-    if (!(await allowNewName())) return { ok: false, reason: "closed" };
   }
 
   return withTransaction(async (query) => {
