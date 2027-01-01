@@ -10,6 +10,7 @@ type MeResponse =
       username: string;
       displayName: string;
       isAdmin: boolean;
+      hasCustomPassword: boolean;
       ownMessage: string;
       assignedMessage: string;
       assignedUpdatedAt: string | null;
@@ -28,11 +29,17 @@ export default function HomePage() {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
+  const [hasCustomPassword, setHasCustomPassword] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const applyMe = useCallback((data: Extract<MeResponse, { authenticated: true }>) => {
     setAuthed(true);
     setDisplayName(data.displayName);
     setIsAdmin(Boolean(data.isAdmin));
+    setHasCustomPassword(Boolean(data.hasCustomPassword));
     setOwnMessage(data.ownMessage);
     setAssignedMessage(data.assignedMessage);
   }, []);
@@ -139,11 +146,50 @@ export default function HomePage() {
       setAssignedMessage("");
       setDisplayName("");
       setIsAdmin(false);
+      setHasCustomPassword(false);
       setShowAdmin(false);
+      setShowPassword(false);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
       setStatus("");
       setError("");
     } catch {
       setError("登出失敗");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onChangePassword(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setStatus("");
+    if (newPassword !== confirmPassword) {
+      setError("兩次輸入的新密碼不一樣");
+      setBusy(false);
+      return;
+    }
+    try {
+      const res = await fetch("/api/password", {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "改密碼失敗");
+        return;
+      }
+      setHasCustomPassword(true);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setStatus("密碼已更新");
+    } catch {
+      setError("改密碼失敗，請稍後再試");
     } finally {
       setBusy(false);
     }
@@ -207,7 +253,7 @@ export default function HomePage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
-                  placeholder="就是你的名字"
+                  placeholder="第一次登入就是你的名字"
                   required
                 />
               </label>
@@ -255,8 +301,8 @@ export default function HomePage() {
                     >
                       儲存
                     </button>
-                    {status && !showAdmin ? <p className={styles.status}>{status}</p> : null}
-                    {error && !showAdmin ? <p className={styles.error}>{error}</p> : null}
+                    {status && !showAdmin && !showPassword ? <p className={styles.status}>{status}</p> : null}
+                    {error && !showAdmin && !showPassword ? <p className={styles.error}>{error}</p> : null}
                   </div>
                 </div>
 
@@ -278,6 +324,67 @@ export default function HomePage() {
               </div>
             </>
           )}
+
+          {authed ? (
+            <div className={styles.admin}>
+              <button
+                className={styles.adminToggle}
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+              >
+                {showPassword ? "收起設定密碼" : hasCustomPassword ? "更改密碼" : "設定自己的密碼"}
+              </button>
+              {showPassword ? (
+                <form className={styles.adminPanel} onSubmit={onChangePassword}>
+                  <p className={styles.boxHint}>
+                    {hasCustomPassword
+                      ? "改完之後，下次要用新密碼登入。"
+                      : "第一次登入用的是你的名字。設定後，下次要用新密碼。"}
+                  </p>
+                  <label className={styles.label}>
+                    目前密碼
+                    <input
+                      className={styles.input}
+                      type="password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      autoComplete="current-password"
+                      required
+                    />
+                  </label>
+                  <label className={styles.label}>
+                    新密碼
+                    <input
+                      className={styles.input}
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      autoComplete="new-password"
+                      required
+                    />
+                  </label>
+                  <label className={styles.label}>
+                    再輸入一次新密碼
+                    <input
+                      className={styles.input}
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      autoComplete="new-password"
+                      required
+                    />
+                  </label>
+                  <div className={styles.buttonRow}>
+                    <button className={styles.button} type="submit" disabled={busy}>
+                      儲存密碼
+                    </button>
+                  </div>
+                  {error && !showAdmin ? <p className={styles.error}>{error}</p> : null}
+                  {status && !showAdmin ? <p className={styles.status}>{status}</p> : null}
+                </form>
+              ) : null}
+            </div>
+          ) : null}
 
           {authed && isAdmin ? (
             <div className={styles.admin}>
