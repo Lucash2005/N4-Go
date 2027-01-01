@@ -1,0 +1,93 @@
+:root {
+  --ink: #0b1c24;
+  --ink-soft: #143039;
+  --teal: #1f4d4d;
+  --mist: #d7e4df;
+  --paper: #f4efe4;
+  --paper-edge: #e2d6c2;
+  --gold: #b08d57;
+  --gold-soft: #d2b888;
+  --danger: #b34a3b;
+  --ok: #2f6b57;
+  --text: #f3f0e8;
+  --muted: rgba(243, 240, 232, 0.72);
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  --font-display: var(--font-fraunces), "Times New Roman", serif;
+  --font-body: var(--font-outfit), "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  color: var(--text);
+  font-family: var(--font-body);
+  background:
+    radial-gradient(1200px 700px at 12% -10%, rgba(176, 141, 87, 0.18), transparent 55%),
+    radial-gradient(900px 600px at 90% 10%, rgba(47, 107, 87, 0.22), transparent 50%),
+    linear-gradient(160deg, var(--ink) 0%, var(--ink-soft) 48%, var(--teal) 100%);
+  background-attachment: fixed;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.08;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes soft-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes seal-turn {
+  from {
+    transform: rotate(-8deg) scale(0.96);
+  }
+  to {
+    transform: rotate(0deg) scale(1);
+  }
+}
