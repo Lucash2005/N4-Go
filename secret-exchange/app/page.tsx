@@ -241,7 +241,7 @@ export default function HomePage() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   autoComplete="username"
-                  placeholder="paul / wenchi / joanne / lucas"
+                  placeholder="你的名字"
                   required
                 />
               </label>
@@ -253,7 +253,7 @@ export default function HomePage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
-                  placeholder="第一次登入密碼"
+                  placeholder="你的密碼"
                   required
                 />
               </label>
