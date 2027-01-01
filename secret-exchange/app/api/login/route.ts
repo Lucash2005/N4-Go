@@ -5,13 +5,11 @@ import { claimSeat } from "@/lib/members";
 import { gameStatus } from "@/lib/game";
 import { ensurePairing } from "@/lib/pairing";
 import { assertSameOriginMutation, readJson, withApi } from "@/lib/request";
-import { assertLoginRate } from "@/lib/login-guard";
 import { verifyPassword } from "@/lib/passwords";
 
 export async function POST(request: NextRequest) {
   return withApi(async () => {
     assertSameOriginMutation(request);
-    await assertLoginRate();
     const body = await readJson<{ username?: string; password?: string }>(request);
     const accepted = await verifyPassword(body.username ?? "", body.password ?? "");
     if (!accepted) {
