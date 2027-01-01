@@ -13,11 +13,11 @@ export async function POST(request: NextRequest) {
   return withApi(async () => {
     assertSameOriginMutation(request);
     await assertLoginRate();
-    const body = await readJson<{ username?: string; password?: string }>(request);
+    const body = await readJson<{ username?: string }>(request);
     await ensureMembers();
-    const username = await verifyLogin(body.username ?? "", body.password ?? "");
+    const username = verifyLogin(body.username ?? "");
     if (!username) {
-      return NextResponse.json({ error: "帳號或密碼不正確" }, { status: 401 });
+      return NextResponse.json({ error: "名字不正確" }, { status: 401 });
     }
 
     await markJoined(username);
