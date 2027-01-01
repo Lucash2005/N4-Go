@@ -10,14 +10,14 @@ const MAX_PASSWORD_CHARS = 72;
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
 const NAME_WINDOW_LIMIT = 20;
+const JOIN_CODE_WINDOW_LIMIT = 30;
+const HOST_PASSWORD_WINDOW_LIMIT = 10;
 
 export function passwordWithinLimit(password: string): boolean {
   return password.length > 0 && password.length <= MAX_PASSWORD_CHARS;
 }
 
-export async function takeNameLoginAttempt(usernameRaw: string): Promise<boolean> {
-  const username = normalizeUsername(usernameRaw);
-  if (!username) return true;
+async function takeWindowAttempt(bucket: string, limit: number): Promise<boolean> {
   const rows = await sql<{ attempts: number }>(
     `insert into login_throttle (bucket, attempts, window_start)
      values ($1, 1, now())
@@ -31,9 +31,35 @@ export async function takeNameLoginAttempt(usernameRaw: string): Promise<boolean
            else login_throttle.window_start
          end
      returning attempts`,
-    [`name:${username}`],
+    [bucket],
   );
-  return (rows[0]?.attempts ?? NAME_WINDOW_LIMIT + 1) <= NAME_WINDOW_LIMIT;
+  return (rows[0]?.attempts ?? limit + 1) <= limit;
+}
+
+export async function takeNameLoginAttempt(usernameRaw: string): Promise<boolean> {
+  const username = normalizeUsername(usernameRaw);
+  if (!username) return true;
+  return takeWindowAttempt(`name:${username}`, NAME_WINDOW_LIMIT);
+}
+
+export async function joinCodeGuessesOpen(): Promise<boolean> {
+  const rows = await sql<{ attempts: number; fresh: boolean }>(
+    `select attempts,
+            window_start > now() - interval '1 minute' as fresh
+     from login_throttle
+     where bucket = 'join-code'`,
+  );
+  const row = rows[0];
+  if (!row || !row.fresh) return true;
+  return row.attempts < JOIN_CODE_WINDOW_LIMIT;
+}
+
+export async function takeJoinCodeAttempt(): Promise<boolean> {
+  return takeWindowAttempt("join-code", JOIN_CODE_WINDOW_LIMIT);
+}
+
+export async function takeHostPasswordAttempt(): Promise<boolean> {
+  return takeWindowAttempt("host-password", HOST_PASSWORD_WINDOW_LIMIT);
 }
 
 export async function isLoginLocked(
