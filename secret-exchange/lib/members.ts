@@ -19,17 +19,6 @@ export async function memberNames(): Promise<Username[]> {
   return rows.map((row) => row.username);
 }
 
-export async function participantNames(): Promise<Username[]> {
-  const rows = await sql<{ username: string }>(
-    `select c.username
-     from credentials c
-     left join game_state g on g.id = 1
-     where g.host is null or c.username <> g.host
-     order by c.username`,
-  );
-  return rows.map((row) => row.username);
-}
-
 export async function isMember(username: string): Promise<boolean> {
   const rows = await sql<{ username: string }>(
     "select username from credentials where username = $1",

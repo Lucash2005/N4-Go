@@ -23,22 +23,19 @@ export async function gameStatus(): Promise<{
   started: boolean;
   joinedCount: number;
   host: string | null;
+  resetUsed: boolean;
 }> {
   const [state, counted] = await Promise.all([
-    sql<{ host: string | null; started_at: string | null }>(
-      "select host, started_at::text as started_at from game_state where id = 1",
+    sql<{ host: string | null; started_at: string | null; reset_at: string | null }>(
+      "select host, started_at::text as started_at, reset_at::text as reset_at from game_state where id = 1",
     ),
-    sql<{ count: string }>(
-      `select count(*)::text as count
-       from credentials c
-       left join game_state g on g.id = 1
-       where g.host is null or c.username <> g.host`,
-    ),
+    sql<{ count: string }>("select count(*)::text as count from credentials"),
   ]);
   return {
     started: Boolean(state[0]?.started_at),
     joinedCount: Number(counted[0]?.count ?? 0),
     host: state[0]?.host ?? null,
+    resetUsed: Boolean(state[0]?.reset_at),
   };
 }
 
@@ -53,4 +50,16 @@ export async function startGame(): Promise<void> {
      set started_at = coalesce(started_at, now())
      where id = 1`,
   );
+}
+
+export async function markResetUsed(): Promise<boolean> {
+  const rows = await sql<{ id: number }>(
+    `update game_state
+     set reset_at = now()
+     where id = 1
+       and started_at is not null
+       and reset_at is null
+     returning id`,
+  );
+  return rows.length > 0;
 }

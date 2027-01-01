@@ -20,12 +20,13 @@ export async function GET() {
     if (game.started) {
       await ensurePairing();
     }
-    if (!game.started || host) {
+    if (!game.started) {
       return json({
         authenticated: true,
         isHost: host,
-        gameStarted: game.started,
+        gameStarted: false,
         joinedCount: game.joinedCount,
+        resetUsed: game.resetUsed,
         ownMessage: "",
         assignedMessage: "",
         assignedUpdatedAt: null,
@@ -42,6 +43,7 @@ export async function GET() {
       isHost: host,
       gameStarted: true,
       joinedCount: game.joinedCount,
+      resetUsed: game.resetUsed,
       ownMessage,
       assignedMessage: assigned.body,
       assignedUpdatedAt: assigned.updatedAt,

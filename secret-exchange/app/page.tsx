@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import styles from "./page.module.css";
 
 type MeResponse =
@@ -10,6 +10,7 @@ type MeResponse =
       isHost: boolean;
       gameStarted: boolean;
       joinedCount: number;
+      resetUsed: boolean;
       ownMessage: string;
       assignedMessage: string;
     };
@@ -20,6 +21,9 @@ export default function HomePage() {
   const [isHost, setIsHost] = useState(false);
   const [gameStarted, setGameStarted] = useState(false);
   const [joinedCount, setJoinedCount] = useState(0);
+  const [resetUsed, setResetUsed] = useState(false);
+  const ownMessageRef = useRef("");
+  const savedMessageRef = useRef("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [ownMessage, setOwnMessage] = useState("");
@@ -28,16 +32,24 @@ export default function HomePage() {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const applyMe = useCallback((data: Extract<MeResponse, { authenticated: true }>) => {
+  const applyMe = useCallback((
+    data: Extract<MeResponse, { authenticated: true }>,
+    syncOwn: boolean,
+  ) => {
     setAuthed(true);
     setIsHost(Boolean(data.isHost));
     setGameStarted(Boolean(data.gameStarted));
     setJoinedCount(data.joinedCount ?? 0);
-    setOwnMessage(data.ownMessage);
+    setResetUsed(Boolean(data.resetUsed));
+    if (syncOwn || ownMessageRef.current === savedMessageRef.current) {
+      ownMessageRef.current = data.ownMessage;
+      savedMessageRef.current = data.ownMessage;
+      setOwnMessage(data.ownMessage);
+    }
     setAssignedMessage(data.assignedMessage);
   }, []);
 
-  const refreshMe = useCallback(async () => {
+  const refreshMe = useCallback(async (syncOwn = false) => {
     const res = await fetch("/api/me", { credentials: "same-origin" });
     const data = (await res.json()) as MeResponse;
     if (!data.authenticated) {
@@ -46,7 +58,7 @@ export default function HomePage() {
       setGameStarted(false);
       return false;
     }
-    applyMe(data);
+    applyMe(data, syncOwn);
     return true;
   }, [applyMe]);
 
@@ -54,7 +66,7 @@ export default function HomePage() {
     let cancelled = false;
     (async () => {
       try {
-        await refreshMe();
+        await refreshMe(true);
       } catch {
         if (!cancelled) setError("無法連線到伺服器");
       } finally {
@@ -92,7 +104,7 @@ export default function HomePage() {
         return;
       }
       setPassword("");
-      await refreshMe();
+      await refreshMe(true);
     } catch {
       setError("登入失敗，請稍後再試");
     } finally {
@@ -116,7 +128,10 @@ export default function HomePage() {
         setError(data.error || "儲存失敗");
         return;
       }
-      setOwnMessage(data.ownMessage ?? ownMessage);
+      const saved = data.ownMessage ?? ownMessage;
+      ownMessageRef.current = saved;
+      savedMessageRef.current = saved;
+      setOwnMessage(saved);
       setAssignedMessage(data.assignedMessage ?? assignedMessage);
       setStatus("已儲存");
     } catch {
@@ -136,6 +151,8 @@ export default function HomePage() {
       });
       setAuthed(false);
       setUsername("");
+      ownMessageRef.current = "";
+      savedMessageRef.current = "";
       setOwnMessage("");
       setAssignedMessage("");
       setIsHost(false);
@@ -260,32 +277,11 @@ export default function HomePage() {
                 </button>
               </div>
 
-              {isHost && gameStarted ? (
-                <div className={styles.box}>
-                  <h2 className={styles.boxTitle}>已開始</h2>
-                  <p className={styles.boxHint}>
-                    你只負責重來，不會看到參加的人的留言。
-                  </p>
-                  <div className={styles.buttonRow}>
-                    <button
-                      className={styles.button}
-                      type="button"
-                      onClick={onResetPairing}
-                      disabled={busy}
-                    >
-                      重來
-                    </button>
-                  </div>
-                  {error ? <p className={styles.error}>{error}</p> : null}
-                  {status ? <p className={styles.status}>{status}</p> : null}
-                </div>
-              ) : !gameStarted ? (
+              {!gameStarted ? (
                 <div className={styles.box}>
                   <h2 className={styles.boxTitle}>還沒開始</h2>
                   <p className={styles.boxHint}>
-                    {isHost
-                      ? `你負責開始與重來，不會看到參加的人的留言。目前 ${joinedCount} 位參加的人已登入。`
-                      : `你已登入。第一位登入的人按下開始後，留言就會開始。目前 ${joinedCount} 位參加的人已登入。`}
+                    你已登入。第一位登入的人按下開始後，留言就會開始。目前 {joinedCount} 人已登入。
                   </p>
                   {isHost ? (
                     <div className={styles.buttonRow}>
@@ -298,7 +294,7 @@ export default function HomePage() {
                         開始
                       </button>
                       {joinedCount < 2 ? (
-                        <p className={styles.boxHint}>至少要有兩位參加的人登入才能開始。</p>
+                        <p className={styles.boxHint}>至少要有兩人登入才能開始。</p>
                       ) : null}
                     </div>
                   ) : (
@@ -314,7 +310,10 @@ export default function HomePage() {
                     <textarea
                       className={styles.textarea}
                       value={ownMessage}
-                      onChange={(e) => setOwnMessage(e.target.value)}
+                      onChange={(e) => {
+                        ownMessageRef.current = e.target.value;
+                        setOwnMessage(e.target.value);
+                      }}
                       maxLength={4000}
                       placeholder="寫下你想留下的話…"
                     />
@@ -327,8 +326,8 @@ export default function HomePage() {
                       >
                         儲存
                       </button>
-                      {status ? <p className={styles.status}>{status}</p> : null}
-                      {error ? <p className={styles.error}>{error}</p> : null}
+                      {status && !isHost ? <p className={styles.status}>{status}</p> : null}
+                      {error && !isHost ? <p className={styles.error}>{error}</p> : null}
                     </div>
                   </div>
 
@@ -349,6 +348,25 @@ export default function HomePage() {
                   </div>
                 </div>
               )}
+
+              {isHost && gameStarted ? (
+                <div className={styles.admin}>
+                  <p className={styles.boxHint}>
+                    重來會重新抽籤一次。你會讀到配對者的留言，但不會知道對方是誰。
+                  </p>
+                  <div className={styles.buttonRow}>
+                    <button
+                      className={styles.button}
+                      type="button"
+                      onClick={onResetPairing}
+                      disabled={busy || resetUsed}
+                    >
+                      重來
+                    </button>
+                  </div>
+                  {status ? <p className={styles.status}>{status}</p> : null}
+                </div>
+              ) : null}
             </>
           )}
 

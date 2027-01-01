@@ -1,5 +1,5 @@
 import { sql } from "@/lib/db";
-import { participantNames } from "@/lib/members";
+import { memberNames } from "@/lib/members";
 import type { Username } from "@/lib/users";
 
 type PairRow = { viewer: string; author: string };
@@ -30,7 +30,7 @@ export function createDerangement(users: readonly Username[]): PairRow[] {
 
 export async function ensurePairing(): Promise<PairRow[]> {
   const existing = await sql<PairRow>("select viewer, author from pairing order by viewer");
-  const users = await participantNames();
+  const users = await memberNames();
   if (users.length < 2) {
     return existing;
   }
@@ -56,7 +56,7 @@ export async function resetPairing(): Promise<PairRow[]> {
 
 export async function getAuthorForViewer(viewer: Username): Promise<Username> {
   const pairs = await ensurePairing();
-  const users = await participantNames();
+  const users = await memberNames();
   const found = pairs.find((p) => p.viewer === viewer);
   if (!found || !users.includes(found.author)) {
     throw new Error("pairing missing for viewer");

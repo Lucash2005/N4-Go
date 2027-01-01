@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
       return json({ ok: true });
     }
     if (game.joinedCount < 2) {
-      return json({ error: "至少要有兩位參加的人登入才能開始" }, { status: 409 });
+      return json({ error: "至少要有兩人登入才能開始" }, { status: 409 });
     }
     await startGame();
     await ensurePairing();
