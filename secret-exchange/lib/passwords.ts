@@ -35,14 +35,18 @@ export async function hasCustomPassword(username: Username): Promise<boolean> {
   return (await getPasswordHash(username)) !== null;
 }
 
-/** First login uses the person's name, ignoring case. After they set a password, only that password works. */
+function reversedName(username: Username): string {
+  return username.split("").reverse().join("");
+}
+
+/** First login uses the person's name reversed, ignoring case. After they set a password, only that password works. */
 export async function verifyLogin(usernameRaw: string, password: string): Promise<Username | null> {
   const username = normalizeUsername(usernameRaw);
   if (!isUsername(username)) return null;
 
   const stored = await getPasswordHash(username);
   if (!stored) {
-    return normalizeUsername(password) === username ? username : null;
+    return normalizeUsername(password) === reversedName(username) ? username : null;
   }
   return (await passwordMatches(password, stored)) ? username : null;
 }

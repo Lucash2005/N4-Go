@@ -253,7 +253,7 @@ export default function HomePage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
-                  placeholder="第一次登入就是你的名字"
+                  placeholder="第一次登入密碼"
                   required
                 />
               </label>
@@ -339,7 +339,7 @@ export default function HomePage() {
                   <p className={styles.boxHint}>
                     {hasCustomPassword
                       ? "改完之後，下次要用新密碼登入。"
-                      : "第一次登入用的是你的名字。設定後，下次要用新密碼。"}
+                      : "登入後可以改成自己的密碼。設定後，下次要用新密碼。"}
                   </p>
                   <label className={styles.label}>
                     目前密碼
