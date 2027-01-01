@@ -15,11 +15,3 @@ create table if not exists sessions (
   username text not null,
   created_at timestamptz not null default now()
 );
-
-insert into messages (username, body)
-values
-  ('paul', ''),
-  ('wenchi', ''),
-  ('joanne', ''),
-  ('lucas', '')
-on conflict (username) do nothing;

@@ -1,9 +1,15 @@
-export const USERS = ["paul", "wenchi", "joanne", "lucas"] as const;
+export type Username = string;
 
-export type Username = (typeof USERS)[number];
+export function memberNames(): Username[] {
+  const names = (process.env.QUIET_RING_MEMBERS ?? "")
+    .split(",")
+    .map((name) => name.trim().toLowerCase())
+    .filter(Boolean);
+  return [...new Set(names)];
+}
 
 export function isUsername(value: string): value is Username {
-  return (USERS as readonly string[]).includes(value);
+  return memberNames().includes(value);
 }
 
 export function normalizeUsername(value: string): string {

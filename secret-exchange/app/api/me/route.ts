@@ -4,8 +4,10 @@ import {
 } from "@/lib/auth";
 import { getAssignedMessage, getOwnMessage } from "@/lib/messages";
 import { hasCustomPassword } from "@/lib/passwords";
+import { ensureMembers } from "@/lib/members";
 import { ensurePairing } from "@/lib/pairing";
 import { json, withApi } from "@/lib/request";
+import { isAdmin } from "@/lib/auth";
 import { displayName } from "@/lib/users";
 
 export async function GET() {
@@ -15,6 +17,7 @@ export async function GET() {
       return json({ authenticated: false });
     }
 
+    await ensureMembers();
     await ensurePairing();
     const [ownMessage, assigned, customPassword] = await Promise.all([
       getOwnMessage(username),
@@ -26,7 +29,7 @@ export async function GET() {
       authenticated: true,
       username,
       displayName: displayName(username),
-      isAdmin: username === "lucas",
+      isAdmin: isAdmin(username),
       hasCustomPassword: customPassword,
       ownMessage,
       assignedMessage: assigned.body,
