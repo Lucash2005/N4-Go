@@ -1,23 +1,56 @@
 import { randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
 import { sql } from "@/lib/db";
+import { passwordWithinLimit, withPasswordCheck } from "@/lib/login-guard";
 import { isUsername, normalizeUsername, type Username } from "@/lib/users";
 
-const scrypt = promisify(scryptCb);
 const KEY_LEN = 64;
+const SCRYPT_N = 16384;
+const SCRYPT_R = 8;
+const SCRYPT_P = 1;
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 72;
 
+function derive(password: string, salt: string, n: number, r: number, p: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    scryptCb(password, salt, KEY_LEN, { N: n, r, p, maxmem: 64 * 1024 * 1024 }, (error, derived) => {
+      if (error) reject(error);
+      else resolve(derived);
+    });
+  });
+}
+
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16).toString("hex");
-  const derived = (await scrypt(password, salt, KEY_LEN)) as Buffer;
-  return `scrypt$${salt}$${derived.toString("hex")}`;
+  const derived = await derive(password, salt, SCRYPT_N, SCRYPT_R, SCRYPT_P);
+  return `scrypt$${SCRYPT_N}$${SCRYPT_R}$${SCRYPT_P}$${salt}$${derived.toString("hex")}`;
 }
 
 export async function passwordMatches(password: string, stored: string): Promise<boolean> {
-  const [scheme, salt, hash] = stored.split("$");
-  if (scheme !== "scrypt" || !salt || !hash) return false;
-  const derived = (await scrypt(password, salt, KEY_LEN)) as Buffer;
+  const parts = stored.split("$");
+  let salt = "";
+  let hash = "";
+  let n = SCRYPT_N;
+  let r = SCRYPT_R;
+  let p = SCRYPT_P;
+
+  if (parts.length === 3 && parts[0] === "scrypt") {
+    salt = parts[1] ?? "";
+    hash = parts[2] ?? "";
+  } else if (parts.length === 6 && parts[0] === "scrypt") {
+    n = Number(parts[1]);
+    r = Number(parts[2]);
+    p = Number(parts[3]);
+    salt = parts[4] ?? "";
+    hash = parts[5] ?? "";
+  } else {
+    return false;
+  }
+
+  if (!salt || !hash || !Number.isInteger(n) || !Number.isInteger(r) || !Number.isInteger(p)) {
+    return false;
+  }
+
+  const derived = await derive(password, salt, n, r, p);
   const expected = Buffer.from(hash, "hex");
   if (expected.length !== derived.length) return false;
   return timingSafeEqual(expected, derived);
@@ -37,11 +70,11 @@ export async function hasCustomPassword(username: Username): Promise<boolean> {
 
 export async function verifyLogin(usernameRaw: string, password: string): Promise<Username | null> {
   const username = normalizeUsername(usernameRaw);
-  if (!isUsername(username)) return null;
+  if (!isUsername(username) || !passwordWithinLimit(password)) return null;
 
   const stored = await getPasswordHash(username);
   if (!stored) return null;
-  return (await passwordMatches(password, stored)) ? username : null;
+  return withPasswordCheck(async () => ((await passwordMatches(password, stored)) ? username : null));
 }
 
 export function validateNewPassword(password: string): string | null {
