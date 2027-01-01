@@ -74,7 +74,9 @@ export async function verifyLogin(usernameRaw: string, password: string): Promis
 
   const stored = await getPasswordHash(username);
   if (!stored) {
-    return password.trim().toLowerCase() === username ? username : null;
+    return withPasswordCheck(async () =>
+      password.trim().toLowerCase() === username ? username : null,
+    );
   }
   return withPasswordCheck(async () => ((await passwordMatches(password, stored)) ? username : null));
 }

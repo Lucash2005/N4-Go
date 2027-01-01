@@ -3,12 +3,14 @@ import { createSession, SESSION_COOKIE } from "@/lib/auth";
 import { ensureMembers } from "@/lib/members";
 import { ensurePairing } from "@/lib/pairing";
 import { assertSameOriginMutation, readJson, withApi } from "@/lib/request";
+import { assertLoginRate } from "@/lib/login-guard";
 import { verifyLogin } from "@/lib/passwords";
 import { displayName } from "@/lib/users";
 
 export async function POST(request: NextRequest) {
   return withApi(async () => {
     assertSameOriginMutation(request);
+    await assertLoginRate();
     const body = await readJson<{ username?: string; password?: string }>(request);
     await ensureMembers();
     const username = await verifyLogin(body.username ?? "", body.password ?? "");
