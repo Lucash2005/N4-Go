@@ -7,19 +7,19 @@ type MeResponse =
   | { authenticated: false }
   | {
       authenticated: true;
-      username: string;
-      displayName: string;
-      isAdmin: boolean;
+      isHost: boolean;
+      gameStarted: boolean;
+      joinedCount: number;
       ownMessage: string;
       assignedMessage: string;
-      assignedUpdatedAt: string | null;
     };
 
 export default function HomePage() {
   const [bootstrapping, setBootstrapping] = useState(true);
   const [authed, setAuthed] = useState(false);
-  const [displayName, setDisplayName] = useState("");
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [isHost, setIsHost] = useState(false);
+  const [gameStarted, setGameStarted] = useState(false);
+  const [joinedCount, setJoinedCount] = useState(0);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [ownMessage, setOwnMessage] = useState("");
@@ -31,8 +31,9 @@ export default function HomePage() {
 
   const applyMe = useCallback((data: Extract<MeResponse, { authenticated: true }>) => {
     setAuthed(true);
-    setDisplayName(data.displayName);
-    setIsAdmin(Boolean(data.isAdmin));
+    setIsHost(Boolean(data.isHost));
+    setGameStarted(Boolean(data.gameStarted));
+    setJoinedCount(data.joinedCount ?? 0);
     setOwnMessage(data.ownMessage);
     setAssignedMessage(data.assignedMessage);
   }, []);
@@ -42,7 +43,8 @@ export default function HomePage() {
     const data = (await res.json()) as MeResponse;
     if (!data.authenticated) {
       setAuthed(false);
-      setIsAdmin(false);
+      setIsHost(false);
+      setGameStarted(false);
       return false;
     }
     applyMe(data);
@@ -137,13 +139,35 @@ export default function HomePage() {
       setUsername("");
       setOwnMessage("");
       setAssignedMessage("");
-      setDisplayName("");
-      setIsAdmin(false);
+      setIsHost(false);
+      setGameStarted(false);
       setShowAdmin(false);
       setStatus("");
       setError("");
     } catch {
       setError("登出失敗");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onStart() {
+    setBusy(true);
+    setError("");
+    setStatus("");
+    try {
+      const res = await fetch("/api/admin/start", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "開始失敗");
+        return;
+      }
+      await refreshMe();
+    } catch {
+      setError("開始失敗，請稍後再試");
     } finally {
       setBusy(false);
     }
@@ -179,7 +203,7 @@ export default function HomePage() {
           <div className={styles.seal} aria-hidden />
           <h1 className={styles.brandName}>Quiet Ring</h1>
           <p className={styles.brandLead}>
-            四人秘密留言圈。登入後寫下你的話；你會讀到系統為你指定的另一人留言，彼此姓名保密。
+            秘密留言圈。登入後寫下你的話；你會讀到系統為你指定的另一人留言，彼此姓名保密。第一位登入的人按下開始後才配對。
           </p>
         </header>
 
@@ -195,7 +219,7 @@ export default function HomePage() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   autoComplete="username"
-                  placeholder="paul / wenchi / joanne / lucas"
+                  placeholder="你的名字"
                   required
                 />
               </label>
@@ -207,7 +231,7 @@ export default function HomePage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
-                  placeholder="就是你的名字"
+                  placeholder="登入密碼"
                   required
                 />
               </label>
@@ -222,8 +246,8 @@ export default function HomePage() {
             <>
               <div className={styles.topBar}>
                 <div className={styles.who}>
-                  <span className={styles.whoLabel}>目前登入</span>
-                  <span className={styles.whoName}>{displayName}</span>
+                  <span className={styles.whoLabel}>目前狀態</span>
+                  <span className={styles.whoName}>{gameStarted ? "已開始" : "等待開始"}</span>
                 </div>
                 <button
                   className={`${styles.button} ${styles.buttonGhost}`}
@@ -235,58 +259,85 @@ export default function HomePage() {
                 </button>
               </div>
 
-              <div className={styles.grid}>
+              {!gameStarted ? (
                 <div className={styles.box}>
-                  <h2 className={styles.boxTitle}>你留下的訊息</h2>
-                  <p className={styles.boxHint}>只有被系統指定的那一人看得到。可隨時修改後儲存。</p>
-                  <textarea
-                    className={styles.textarea}
-                    value={ownMessage}
-                    onChange={(e) => setOwnMessage(e.target.value)}
-                    maxLength={4000}
-                    placeholder="寫下你想留下的話…"
-                  />
-                  <div className={styles.buttonRow}>
-                    <button
-                      className={styles.button}
-                      type="button"
-                      onClick={onSave}
-                      disabled={busy}
-                    >
-                      儲存
-                    </button>
-                    {status && !showAdmin ? <p className={styles.status}>{status}</p> : null}
-                    {error && !showAdmin ? <p className={styles.error}>{error}</p> : null}
+                  <h2 className={styles.boxTitle}>還沒開始</h2>
+                  <p className={styles.boxHint}>
+                    你已登入。第一位登入的人按下開始後，留言就會開始。目前 {joinedCount} 人已登入。
+                  </p>
+                  {isHost ? (
+                    <div className={styles.buttonRow}>
+                      <button
+                        className={styles.button}
+                        type="button"
+                        onClick={onStart}
+                        disabled={busy || joinedCount < 2}
+                      >
+                        開始
+                      </button>
+                      {joinedCount < 2 ? (
+                        <p className={styles.boxHint}>至少要有兩人登入才能開始。</p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <p className={styles.boxHint}>請等第一位登入的人按下開始。</p>
+                  )}
+                  {error ? <p className={styles.error}>{error}</p> : null}
+                </div>
+              ) : (
+                <div className={styles.grid}>
+                  <div className={styles.box}>
+                    <h2 className={styles.boxTitle}>你留下的訊息</h2>
+                    <p className={styles.boxHint}>只有被系統指定的那一人看得到。可隨時修改後儲存。</p>
+                    <textarea
+                      className={styles.textarea}
+                      value={ownMessage}
+                      onChange={(e) => setOwnMessage(e.target.value)}
+                      maxLength={4000}
+                      placeholder="寫下你想留下的話…"
+                    />
+                    <div className={styles.buttonRow}>
+                      <button
+                        className={styles.button}
+                        type="button"
+                        onClick={onSave}
+                        disabled={busy}
+                      >
+                        儲存
+                      </button>
+                      {status && !showAdmin ? <p className={styles.status}>{status}</p> : null}
+                      {error && !showAdmin ? <p className={styles.error}>{error}</p> : null}
+                    </div>
+                  </div>
+
+                  <div className={styles.box}>
+                    <h2 className={styles.boxTitle}>
+                      <span className={styles.liveDot} aria-hidden />
+                      為你指定的訊息
+                    </h2>
+                    <p className={styles.boxHint}>
+                      不會顯示是誰寫的。內容每幾秒自動更新。
+                    </p>
+                    <textarea
+                      className={styles.textarea}
+                      value={assignedMessage}
+                      readOnly
+                      placeholder="對方還沒寫下任何話…"
+                    />
                   </div>
                 </div>
-
-                <div className={styles.box}>
-                  <h2 className={styles.boxTitle}>
-                    <span className={styles.liveDot} aria-hidden />
-                    為你指定的訊息
-                  </h2>
-                  <p className={styles.boxHint}>
-                    不會顯示是誰寫的。內容每幾秒自動更新。
-                  </p>
-                  <textarea
-                    className={styles.textarea}
-                    value={assignedMessage}
-                    readOnly
-                    placeholder="對方還沒寫下任何話…"
-                  />
-                </div>
-              </div>
+              )}
             </>
           )}
 
-          {authed && isAdmin ? (
+          {authed && isHost && gameStarted ? (
             <div className={styles.admin}>
               <button
                 className={styles.adminToggle}
                 type="button"
                 onClick={() => setShowAdmin((v) => !v)}
               >
-                {showAdmin ? "收起管理員重設" : "管理員重設配對"}
+                {showAdmin ? "收起重設配對" : "重設配對"}
               </button>
               {showAdmin ? (
                 <div className={styles.adminPanel}>

@@ -14,7 +14,8 @@ const outfit = Outfit({
 
 export const metadata: Metadata = {
   title: "Quiet Ring",
-  description: "四人秘密留言交換",
+  description: "秘密留言交換",
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -22,7 +23,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="zh-Hant" className={`${fraunces.variable} ${outfit.variable}`}>
       <head>
         <meta property="og:title" content="Quiet Ring" />
-        <meta property="og:description" content="四人秘密留言交換" />
+        <meta property="og:description" content="秘密留言交換" />
         <meta property="og:image" content="/og.jpg" />
         <meta property="og:image:type" content="image/jpeg" />
         <meta property="og:image:width" content="1200" />
