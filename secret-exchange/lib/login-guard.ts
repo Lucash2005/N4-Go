@@ -9,9 +9,31 @@ type Query = <T = Record<string, unknown>>(
 const MAX_PASSWORD_CHARS = 72;
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
+const NAME_WINDOW_LIMIT = 20;
 
 export function passwordWithinLimit(password: string): boolean {
   return password.length > 0 && password.length <= MAX_PASSWORD_CHARS;
+}
+
+export async function takeNameLoginAttempt(usernameRaw: string): Promise<boolean> {
+  const username = normalizeUsername(usernameRaw);
+  if (!username) return true;
+  const rows = await sql<{ attempts: number }>(
+    `insert into login_throttle (bucket, attempts, window_start)
+     values ($1, 1, now())
+     on conflict (bucket) do update
+     set attempts = case
+           when login_throttle.window_start <= now() - interval '1 minute' then 1
+           else login_throttle.attempts + 1
+         end,
+         window_start = case
+           when login_throttle.window_start <= now() - interval '1 minute' then now()
+           else login_throttle.window_start
+         end
+     returning attempts`,
+    [`name:${username}`],
+  );
+  return (rows[0]?.attempts ?? NAME_WINDOW_LIMIT + 1) <= NAME_WINDOW_LIMIT;
 }
 
 export async function isLoginLocked(
