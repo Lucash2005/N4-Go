@@ -1,26 +1,29 @@
-import { timingSafeEqual } from "node:crypto";
-import { passwordWithinLimit, withPasswordCheck } from "@/lib/login-guard";
-import { isAllowedName, normalizeUsername, type Username } from "@/lib/users";
+import { randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+import { passwordWithinLimit } from "@/lib/login-guard";
 
-/** Shared login password from ADMIN_PASSWORD. Empty means login stays closed. */
-export function sharedLoginPassword(): string {
-  return process.env.ADMIN_PASSWORD?.trim() ?? "";
+const scrypt = promisify(scryptCb);
+const KEY_LEN = 64;
+
+function normalizePassword(password: string): string {
+  return password.trim().toLowerCase();
 }
 
-function passwordsMatch(given: string, expected: string): boolean {
-  const left = Buffer.from(given);
-  const right = Buffer.from(expected);
-  if (left.length !== right.length) return false;
-  return timingSafeEqual(left, right);
+export function isUsablePassword(password: string): boolean {
+  return passwordWithinLimit(password.trim());
 }
 
-export async function verifyPassword(usernameRaw: string, password: string): Promise<Username | null> {
-  if (!isAllowedName(usernameRaw) || !passwordWithinLimit(password)) return null;
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16).toString("hex");
+  const derived = (await scrypt(normalizePassword(password), salt, KEY_LEN)) as Buffer;
+  return `scrypt$${salt}$${derived.toString("hex")}`;
+}
 
-  const expected = sharedLoginPassword();
-  if (expected === "") return null;
-  const expectedNorm = expected.toLowerCase();
-  const given = password.trim().toLowerCase();
-  const username = normalizeUsername(usernameRaw);
-  return withPasswordCheck(async () => (passwordsMatch(given, expectedNorm) ? username : null));
+export async function passwordMatches(password: string, stored: string): Promise<boolean> {
+  const [scheme, salt, hash] = stored.split("$");
+  if (scheme !== "scrypt" || !salt || !hash) return false;
+  const derived = (await scrypt(normalizePassword(password), salt, KEY_LEN)) as Buffer;
+  const expected = Buffer.from(hash, "hex");
+  if (expected.length !== derived.length) return false;
+  return timingSafeEqual(expected, derived);
 }
