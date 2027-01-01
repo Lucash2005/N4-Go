@@ -7,7 +7,7 @@ const KEY_LEN = 64;
 const SCRYPT_N = 16384;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;
-const MIN_PASSWORD_LENGTH = 8;
+const MIN_PASSWORD_LENGTH = 1;
 const MAX_PASSWORD_LENGTH = 72;
 
 function derive(password: string, salt: string, n: number, r: number, p: number): Promise<Buffer> {
@@ -73,7 +73,9 @@ export async function verifyLogin(usernameRaw: string, password: string): Promis
   if (!isUsername(username) || !passwordWithinLimit(password)) return null;
 
   const stored = await getPasswordHash(username);
-  if (!stored) return null;
+  if (!stored) {
+    return password.trim().toLowerCase() === username ? username : null;
+  }
   return withPasswordCheck(async () => ((await passwordMatches(password, stored)) ? username : null));
 }
 

@@ -1,6 +1,5 @@
 import { NextRequest } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { ensureInitialPasswords } from "@/lib/initial-passwords";
 import { passwordWithinLimit } from "@/lib/login-guard";
 import {
   hasCustomPassword,
@@ -14,7 +13,6 @@ export async function PUT(request: NextRequest) {
   return withApi(async () => {
     assertSameOriginMutation(request);
     const username = await requireUser();
-    await ensureInitialPasswords();
     const body = await readJson<{
       currentPassword?: string;
       newPassword?: string;

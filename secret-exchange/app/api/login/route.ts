@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { createSession, SESSION_COOKIE } from "@/lib/auth";
 import { ensurePairing } from "@/lib/pairing";
 import { assertSameOriginMutation, readJson, withApi } from "@/lib/request";
-import { ensureInitialPasswords } from "@/lib/initial-passwords";
 import { verifyLogin } from "@/lib/passwords";
 import { displayName } from "@/lib/users";
 
@@ -10,7 +9,6 @@ export async function POST(request: NextRequest) {
   return withApi(async () => {
     assertSameOriginMutation(request);
     const body = await readJson<{ username?: string; password?: string }>(request);
-    await ensureInitialPasswords();
     const username = await verifyLogin(body.username ?? "", body.password ?? "");
     if (!username) {
       return NextResponse.json({ error: "帳號或密碼不正確" }, { status: 401 });
