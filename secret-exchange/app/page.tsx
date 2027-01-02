@@ -231,7 +231,7 @@ export default function HomePage() {
           <div className={styles.seal} aria-hidden />
           <h1 className={styles.brandName}>Quiet Ring</h1>
           <p className={styles.brandLead}>
-            秘密留言圈。登入後寫下你的話；你會讀到系統為你指定的另一人留言，彼此姓名保密。輸入主持人密碼並按下開始後才配對。
+            秘密留言圈，人數不限。登入後寫下你的話；你會讀到系統為你指定的另一人留言，彼此姓名保密。輸入主持人密碼並按下開始後才配對。
           </p>
         </header>
 
@@ -275,7 +275,7 @@ export default function HomePage() {
                 />
               </label>
               <p className={styles.boxHint}>
-                第一次使用這個名字時，要填參加碼，你輸入的密碼會成為之後登入的密碼。之後用同一個名字登入，不用再填參加碼。密碼和參加碼都不分大小寫。
+                人數不限，開始前都可以加入。第一次使用這個名字時，要填參加碼，你輸入的密碼會成為之後登入的密碼。之後用同一個名字登入，不用再填參加碼。密碼和參加碼都不分大小寫。
               </p>
               {error ? <p className={styles.error}>{error}</p> : null}
               {status ? <p className={styles.status}>{status}</p> : null}
